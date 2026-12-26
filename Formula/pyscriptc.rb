@@ -2,7 +2,7 @@ class Pyscriptc < Formula
   desc "Compile Python programs into single-file executables with an embedded CPython"
   homepage "https://github.com/sigilco/pyscriptc"
   version "0.13.1"
-  license "MIT"
+  license "Apache-2.0"
 
   on_macos do
     on_arm do

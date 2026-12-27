@@ -1,0 +1,82 @@
+#!/usr/bin/env python3
+"""Update the pyscriptc formula from a GitHub release's sha256sums asset."""
+
+from __future__ import annotations
+
+import re
+import sys
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+ASSETS = (
+    "pyscriptc-macos-arm64",
+    "pyscriptc-macos-x86_64",
+    "pyscriptc-linux-aarch64",
+    "pyscriptc-linux-x86_64",
+)
+
+
+def main() -> int:
+    if len(sys.argv) != 2:
+        print("usage: scripts/bump-pyscriptc <version>", file=sys.stderr)
+        return 2
+
+    version = sys.argv[1].removeprefix("v")
+    tag = f"v{version}"
+    root = Path(__file__).resolve().parents[1]
+    formula = root / "Formula" / "pyscriptc.rb"
+    sums_url = f"https://github.com/sigilco/pyscriptc/releases/download/{tag}/sha256sums.txt"
+
+    try:
+        with urllib.request.urlopen(sums_url, timeout=30) as response:
+            sums_text = response.read().decode("utf-8")
+    except (urllib.error.URLError, TimeoutError) as exc:
+        print(f"error: cannot read {sums_url}: {exc}", file=sys.stderr)
+        return 1
+
+    digests: dict[str, str] = {}
+    for line in sums_text.splitlines():
+        fields = line.split()
+        if len(fields) == 2 and re.fullmatch(r"[0-9a-f]{64}", fields[0]):
+            digests[fields[1]] = fields[0]
+
+    missing = [asset for asset in ASSETS if asset not in digests]
+    if missing:
+        print(f"error: sha256sums.txt is missing: {', '.join(missing)}", file=sys.stderr)
+        return 1
+
+    text = formula.read_text(encoding="utf-8")
+    original = text
+    text, count = re.subn(r'version "[0-9][^"]*"', f'version "{version}"', text, count=1)
+    if count != 1:
+        print("error: formula version line not found", file=sys.stderr)
+        return 1
+
+    text, count = re.subn(
+        r"(releases/download/)v[0-9][^/]*(/pyscriptc-)",
+        rf"\g<1>{tag}\g<2>",
+        text,
+    )
+    if count != len(ASSETS):
+        print(f"error: expected {len(ASSETS)} release URLs, found {count}", file=sys.stderr)
+        return 1
+
+    for asset in ASSETS:
+        asset_url = f"https://github.com/sigilco/pyscriptc/releases/download/{tag}/{asset}"
+        pattern = rf'(url "{re.escape(asset_url)}"\n\s+sha256 ")[0-9a-f]{{64}}(")'
+        text, count = re.subn(pattern, rf"\g<1>{digests[asset]}\g<2>", text, count=1)
+        if count != 1:
+            print(f"error: release URL or sha256 line not found for {asset}", file=sys.stderr)
+            return 1
+
+    if text == original:
+        print(f"pyscriptc formula already at {version}")
+        return 0
+    formula.write_text(text, encoding="utf-8")
+    print(f"updated pyscriptc formula to {version}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

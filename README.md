@@ -7,6 +7,8 @@ brew tap sigilco/tap
 brew install pyscriptc
 ```
 
+The prebuilt Linux binaries require glibc 2.38 or newer (ubuntu-24.04 or newer). On older Linux hosts, install the PyPI wheel instead.
+
 ## Updating pyscriptc
 
 After the pyscriptc GitHub release assets are published, update the formula with:

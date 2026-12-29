@@ -27,6 +27,10 @@ class Pyscriptc < Formula
   end
 
   def install
+    if OS.linux? && OS::Linux::Glibc.system_version < Version.new("2.38")
+      odie "pyscriptc Linux binaries require glibc 2.38 or newer; install the PyPI wheel instead"
+    end
+
     bin.install Dir["pyscriptc-*"].first => "pyscriptc"
   end
 
